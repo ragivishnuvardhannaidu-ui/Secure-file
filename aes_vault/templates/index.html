@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AES Vault — Secure File Encryption</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;600;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #050810;
+      --bg2:       #080d1a;
+      --panel:     #0c1424;
+      --panel2:    #101828;
+      --border:    #1a2d4a;
+      --accent:    #00d4ff;
+      --accent2:   #0088cc;
+      --gold:      #f0a500;
+      --success:   #00ff88;
+      --danger:    #ff3355;
+      --text:      #c8dff0;
+      --text-dim:  #5a7a99;
+      --glow:      0 0 20px rgba(0,212,255,0.3);
+      --glow-gold: 0 0 20px rgba(240,165,0,0.4);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(0,212,255,0.05) 0%, transparent 50%),
+                  radial-gradient(ellipse at 70% 80%, rgba(0,100,200,0.05) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+      animation: bgPulse 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes bgPulse {
+      0%   { opacity: 0.5; transform: scale(1); }
+      100% { opacity: 1;   transform: scale(1.05); }
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      padding: 3rem 2rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(0,212,255,0.04) 0%, transparent 100%);
+    }
+
+    .logo-hex {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 1.2rem;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-hex svg {
+      position: absolute;
+      inset: 0;
+      animation: hexSpin 12s linear infinite;
+    }
+
+    @keyframes hexSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .logo-hex .lock-icon {
+      font-size: 28px;
+      position: relative;
+      z-index: 2;
+      filter: drop-shadow(0 0 8px var(--accent));
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.8rem, 4vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      background: linear-gradient(135deg, var(--accent) 0%, #ffffff 50%, var(--gold) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+    }
+
+    .tagline {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      margin-top: 0.5rem;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+      margin-top: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      padding: 0.3rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      color: var(--text-dim);
+      background: rgba(0,212,255,0.04);
+    }
+
+    .badge.gold { border-color: rgba(240,165,0,0.3); color: var(--gold); background: rgba(240,165,0,0.04); }
+    .badge.green { border-color: rgba(0,255,136,0.3); color: var(--success); background: rgba(0,255,136,0.04); }
+
+    /* ── MAIN LAYOUT ── */
+    main {
+      position: relative;
+      z-index: 5;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 4rem;
+    }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 2.5rem;
+      max-width: 500px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 0.9rem 1.5rem;
+      background: var(--panel);
+      border: none;
+      color: var(--text-dim);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tab::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 0;
+      height: 2px;
+      background: var(--accent);
+      transform: translateX(-50%);
+      transition: width 0.3s;
+    }
+
+    .tab.active {
+      color: var(--accent);
+      background: rgba(0,212,255,0.08);
+    }
+
+    .tab.active::after { width: 100%; }
+    .tab:hover:not(.active) { color: var(--text); background: rgba(255,255,255,0.03); }
+    .tab:first-child { border-right: 1px solid var(--border); }
+
+    /* ── PANELS ── */
+    .panel-wrap { display: none; animation: fadeUp 0.4s ease; }
+    .panel-wrap.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.6;
+    }
+
+    .card-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+    }
+
+    .card-title .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    /* ── DROP ZONE ── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 6px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 1.8rem;
+    }
+
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,212,255,0.02), rgba(0,100,200,0.02));
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: var(--accent);
+      box-shadow: var(--glow), inset 0 0 30px rgba(0,212,255,0.04);
+    }
+
+    .drop-zone:hover::before, .drop-zone.dragover::before { opacity: 1; }
+
+    .drop-icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      display: block;
+      opacity: 0.6;
+      transition: all 0.3s;
+    }
+
+    .drop-zone:hover .drop-icon, .drop-zone.dragover .drop-icon {
+      opacity: 1;
+      transform: translateY(-4px);
+      filter: drop-shadow(0 0 12px var(--accent));
+    }
+
+    .drop-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .drop-sub {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    .file-selected {
+      display: none;
+      background: rgba(0,212,255,0.06);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 4px;
+      padding: 1rem 1.2rem;
+      margin-top: 1rem;
+      text-align: left;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.75rem;
+    }
+
+    .file-selected.show { display: flex; align-items: center; gap: 1rem; }
+
+    .file-selected .fname {
+      flex: 1;
+      color: var(--accent);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-selected .fsize { color: var(--text-dim); white-space: nowrap; }
+
+    .file-selected .vault-tag {
+      background: rgba(240,165,0,0.1);
+      border: 1px solid rgba(240,165,0,0.3);
+      color: var(--gold);
+      padding: 0.15rem 0.5rem;
+      border-radius: 2px;
+      font-size: 0.65rem;
+    }
+
+    /* ── FORM ── */
+    .form-row { margin-bottom: 1.5rem; }
+
+    label {
+      display: block;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    input[type="password"], input[type="text"] {
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.9rem 3rem 0.9rem 1.1rem;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      outline: none;
+      transition: all 0.25s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+    }
+
+    .toggle-pw {
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 1rem;
+      transition: color 0.2s;
+      padding: 0;
+      line-height: 1;
+    }
+    .toggle-pw:hover { color: var(--accent); }
+
+    /* ── STRENGTH METER ── */
+    .strength-meter {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-top: 0.6rem;
+      overflow: hidden;
+    }
+
+    .strength-bar {
+      height: 100%;
+      border-radius: 2px;
+      width: 0%;
+      transition: all 0.4s ease;
+    }
+
+    .strength-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      margin-top: 0.3rem;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── SUBMIT BUTTON ── */
+    .btn-vault {
+      width: 100%;
+      padding: 1.1rem;
+      background: linear-gradient(135deg, rgba(0,212,255,0.12), rgba(0,100,200,0.12));
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      color: var(--accent);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      cursor: pointer;
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+
+    .btn-vault::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,100,200,0.2));
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .btn-vault:hover::before { opacity: 1; }
+    .btn-vault:hover { box-shadow: var(--glow); transform: translateY(-1px); }
+    .btn-vault:active { transform: translateY(0); }
+    .btn-vault:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-vault.decrypt {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: linear-gradient(135deg, rgba(240,165,0,0.08), rgba(180,100,0,0.08));
+    }
+
+    .btn-vault.decrypt::before {
+      background: linear-gradient(135deg, rgba(240,165,0,0.15), rgba(180,100,0,0.15));
+    }
+
+    .btn-vault.decrypt:hover { box-shadow: var(--glow-gold); }
+
+    /* ── PROGRESS ── */
+    .progress-wrap {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    .progress-wrap.show { display: block; }
+
+    .progress-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-bar-outer {
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-bar-inner {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.3s;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* ── TOAST / RESULT ── */
+    .toast {
+      display: none;
+      border-radius: 4px;
+      padding: 1rem 1.3rem;
+      margin-top: 1.5rem;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      animation: fadeUp 0.35s ease;
+    }
+
+    .toast.show { display: flex; align-items: center; gap: 0.8rem; }
+
+    .toast.success {
+      background: rgba(0,255,136,0.06);
+      border: 1px solid rgba(0,255,136,0.25);
+      color: var(--success);
+    }
+
+    .toast.error {
+      background: rgba(255,51,85,0.06);
+      border: 1px solid rgba(255,51,85,0.25);
+      color: var(--danger);
+    }
+
+    .toast-icon { font-size: 1.2rem; flex-shrink: 0; }
+
+    /* ── HOW IT WORKS ── */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.2rem;
+      margin-top: 2.5rem;
+    }
+
+    .info-card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .info-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(0,212,255,0.3), transparent);
+    }
+
+    .info-card .ic-num {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: rgba(0,212,255,0.15);
+      margin-bottom: 0.5rem;
+    }
+
+    .info-card .ic-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.7rem;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      margin-bottom: 0.5rem;
+    }
+
+    .info-card .ic-desc {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative;
+      z-index: 5;
+      text-align: center;
+      padding: 2rem;
+      border-top: 1px solid var(--border);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
+
+    /* ── SCANLINE FX ── */
+    .scanline {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    /* file input hidden */
+    input[type="file"] { display: none; }
+
+    /* ── LOADING SPINNER ── */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(0,212,255,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.5rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 600px) {
+      .card { padding: 1.5rem; }
+      .drop-zone { padding: 2rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scanline"></div>
+
+  <header>
+    <div class="logo-hex">
+      <svg viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="36,2 68,19 68,53 36,70 4,53 4,19"
+                 stroke="#00d4ff" stroke-width="1.5" fill="none" stroke-dasharray="4 3"
+                 opacity="0.5" />
+        <polygon points="36,10 62,24 62,52 36,66 10,52 10,24"
+                 stroke="#00d4ff" stroke-width="0.5" fill="none" opacity="0.3" />
+      </svg>
+      <span class="lock-icon">🔐</span>
+    </div>
+    <h1>AES VAULT</h1>
+    <p class="tagline">Military-Grade File Encryption System</p>
+    <div class="badge-row">
+      <span class="badge gold">AES-256-CBC</span>
+      <span class="badge green">PBKDF2 · SHA-256</span>
+      <span class="badge">200K ITERATIONS</span>
+      <span class="badge">HMAC INTEGRITY</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('encrypt')">⬆ ENCRYPT</button>
+      <button class="tab" onclick="switchTab('decrypt')">⬇ DECRYPT</button>
+    </div>
+
+    <!-- ENCRYPT PANEL -->
+    <div class="panel-wrap active" id="panel-encrypt">
+      <div class="card">
+        <div class="card-title">
+          <span class="dot"></span>
+          ENCRYPT FILE
+        </div>
+
+        <div class="drop-zone" id="dropEnc" onclick="document.getElementById('fileEnc').click()"
+             ondragover="handleDrag(event,'dropEnc')" ondragleave="handleDragLeave('dropEnc')"
+             ondrop="handleDrop(event,'fileEnc','dropEnc','fileInfoEnc')">
+          <span class="drop-icon">🗂️</span>
+          <div class="drop-title">DROP FILE OR CLICK TO BROWSE</div>
+          <div class="drop-sub">Any file type · Max 50 MB</div>
+          <div class="file-selected" id="fileInfoEnc">
+            <span>📄</span>
+            <span class="fname" id="fileNameEnc">—</span>
+            <span class="fsize" id="fileSizeEnc">—</span>
+          </div>
+        </div>
+        <input type="file" id="fileEnc" onchange="fileChosen('fileEnc','fileNameEnc','fileSizeEnc','fileInfoEnc')" />
+
+        <div class="form-row">
+          <label>🔑 Encryption Password</label>
+          <div class="input-wrap">
+            <input type="password" id="pwEnc" placeholder="Enter a strong password…" oninput="updateStrength(this,'strengthBarEnc','strengthLabelEnc')" />
+            <button class="toggle-pw" onclick="togglePw('pwEnc',this)">👁</button>
+          </div>
+          <div class="strength-meter">
+            <div class="strength-bar" id="strengthBarEnc"></div>
+          </div>
+          <div class="strength-label" id="strengthLabelEnc">PASSWORD STRENGTH: —</div>
+        </div>
+
+        <button class="btn-vault" id="btnEnc" onclick="doAction('encrypt')">
+          ⚡ ENCRYPT &amp; DOWNLOAD
+        </button>
+
+        <div class="progress-wrap" id="progEnc">
+          <div class="progress-label">ENCRYPTING… PLEASE WAIT</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="progBarEnc"></div>
+          </div>
+        </div>
+
+        <div class="toast" id="toastEnc"></div>
+      </div>
+    </div>
+
+    <!-- DECRYPT PANEL -->
+    <div class="panel-wrap" id="panel-decrypt">
+      <div class="card">
+        <div class="card-title">
+          <span class="dot" style="background:var(--gold);box-shadow:0 0 8px var(--gold);"></span>
+          DECRYPT FILE
+        </div>
+
+        <div class="drop-zone" id="dropDec" onclick="document.getElementById('fileDec').click()"
+             ondragover="handleDrag(event,'dropDec')" ondragleave="handleDragLeave('dropDec')"
+             ondrop="handleDrop(event,'fileDec','dropDec','fileInfoDec')">
+          <span class="drop-icon">🔒</span>
+          <div class="drop-title">DROP .VAULT FILE OR CLICK TO BROWSE</div>
+          <div class="drop-sub">Select an encrypted .vault file</div>
+          <div class="file-selected" id="fileInfoDec">
+            <span>🔒</span>
+            <span class="fname" id="fileNameDec">—</span>
+            <span class="fsize" id="fileSizeDec">—</span>
+            <span class="vault-tag">VAULT</span>
+          </div>
+        </div>
+        <input type="file" id="fileDec" accept=".vault" onchange="fileChosen('fileDec','fileNameDec','fileSizeDec','fileInfoDec')" />
+
+        <div class="form-row">
+          <label>🔑 Decryption Password</label>
+          <div class="input-wrap">
+            <input type="password" id="pwDec" placeholder="Enter the decryption password…" />
+            <button class="toggle-pw" onclick="togglePw('pwDec',this)">👁</button>
+          </div>
+        </div>
+
+        <button class="btn-vault decrypt" id="btnDec" onclick="doAction('decrypt')">
+          🔓 DECRYPT &amp; DOWNLOAD
+        </button>
+
+        <div class="progress-wrap" id="progDec">
+          <div class="progress-label">DECRYPTING… PLEASE WAIT</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="progBarDec" style="background:linear-gradient(90deg,var(--gold),#ffcc44);"></div>
+          </div>
+        </div>
+
+        <div class="toast" id="toastDec"></div>
+      </div>
+    </div>
+
+    <!-- HOW IT WORKS -->
+    <div class="info-grid">
+      <div class="info-card">
+        <div class="ic-num">01</div>
+        <div class="ic-title">AES-256-CBC</div>
+        <div class="ic-desc">Industry-standard symmetric encryption with 256-bit keys — same standard used by governments worldwide.</div>
+      </div>
+      <div class="info-card">
+        <div class="ic-num">02</div>
+        <div class="ic-title">PBKDF2 KEY DERIVATION</div>
+        <div class="ic-desc">200,000 iterations of SHA-256 PBKDF2 with a random 128-bit salt makes brute-force attacks computationally infeasible.</div>
+      </div>
+      <div class="info-card">
+        <div class="ic-num">03</div>
+        <div class="ic-title">HMAC INTEGRITY</div>
+        <div class="ic-desc">Every encrypted file is signed with SHA-256 HMAC. Any tampering or wrong password is detected instantly.</div>
+      </div>
+      <div class="info-card">
+        <div class="ic-num">04</div>
+        <div class="ic-title">RANDOM IV + SALT</div>
+        <div class="ic-desc">A unique random IV and salt are generated per encryption, ensuring identical files produce completely different ciphertext.</div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    AES VAULT &nbsp;|&nbsp; AES-256-CBC ENCRYPTION &nbsp;|&nbsp; ALL PROCESSING DONE SERVER-SIDE &nbsp;|&nbsp; FILES ARE NEVER STORED
+  </footer>
+
+  <script>
+    // ── Tab switching ──
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel-wrap').forEach(p => p.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('panel-' + tab).classList.add('active');
+    }
+
+    // ── Toggle password visibility ──
+    function togglePw(id, btn) {
+      const inp = document.getElementById(id);
+      if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+      else { inp.type = 'password'; btn.textContent = '👁'; }
+    }
+
+    // ── Password strength ──
+    function updateStrength(inp, barId, labelId) {
+      const v = inp.value;
+      let score = 0;
+      if (v.length >= 8) score++;
+      if (v.length >= 14) score++;
+      if (/[A-Z]/.test(v)) score++;
+      if (/[0-9]/.test(v)) score++;
+      if (/[^A-Za-z0-9]/.test(v)) score++;
+
+      const bar = document.getElementById(barId);
+      const label = document.getElementById(labelId);
+      const levels = [
+        { w: '0%',   color: 'transparent', text: '—' },
+        { w: '20%',  color: '#ff3355',     text: 'VERY WEAK' },
+        { w: '40%',  color: '#ff8833',     text: 'WEAK' },
+        { w: '65%',  color: '#ffcc00',     text: 'MODERATE' },
+        { w: '85%',  color: '#88ee44',     text: 'STRONG' },
+        { w: '100%', color: '#00ff88',     text: 'VERY STRONG' },
+      ];
+      const lvl = v.length === 0 ? 0 : Math.max(1, score);
+      bar.style.width = levels[lvl].w;
+      bar.style.background = levels[lvl].color;
+      label.textContent = 'PASSWORD STRENGTH: ' + levels[lvl].text;
+      label.style.color = levels[lvl].color;
+    }
+
+    // ── Drag & drop ──
+    function handleDrag(e, zoneId) {
+      e.preventDefault();
+      document.getElementById(zoneId).classList.add('dragover');
+    }
+    function handleDragLeave(zoneId) {
+      document.getElementById(zoneId).classList.remove('dragover');
+    }
+    function handleDrop(e, inputId, zoneId, infoId) {
+      e.preventDefault();
+      document.getElementById(zoneId).classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (!files.length) return;
+      const input = document.getElementById(inputId);
+      const dt = new DataTransfer();
+      dt.items.add(files[0]);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+    }
+
+    function fileChosen(inputId, nameId, sizeId, infoId) {
+      const file = document.getElementById(inputId).files[0];
+      if (!file) return;
+      document.getElementById(nameId).textContent = file.name;
+      document.getElementById(sizeId).textContent = humanSize(file.size);
+      document.getElementById(infoId).classList.add('show');
+    }
+
+    function humanSize(n) {
+      if (n < 1024) return n + ' B';
+      if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+      return (n/(1024*1024)).toFixed(1) + ' MB';
+    }
+
+    // ── Core encrypt/decrypt ──
+    async function doAction(mode) {
+      const isEnc = mode === 'encrypt';
+      const fileId  = isEnc ? 'fileEnc'  : 'fileDec';
+      const pwId    = isEnc ? 'pwEnc'    : 'pwDec';
+      const btnId   = isEnc ? 'btnEnc'   : 'btnDec';
+      const progId  = isEnc ? 'progEnc'  : 'progDec';
+      const barId   = isEnc ? 'progBarEnc' : 'progBarDec';
+      const toastId = isEnc ? 'toastEnc' : 'toastDec';
+
+      const file = document.getElementById(fileId).files[0];
+      const pw   = document.getElementById(pwId).value;
+      const btn  = document.getElementById(btnId);
+
+      // Validation
+      if (!file) return showToast(toastId, 'error', '❌', 'Please select a file first.');
+      if (!pw)   return showToast(toastId, 'error', '❌', 'Please enter a password.');
+      if (isEnc && pw.length < 6) return showToast(toastId, 'error', '❌', 'Password must be at least 6 characters.');
+
+      // Show progress
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>' + (isEnc ? 'ENCRYPTING…' : 'DECRYPTING…');
+      showProgress(progId, barId, true);
+      hideToast(toastId);
+
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('password', pw);
+
+      try {
+        const resp = await fetch('/' + mode, { method: 'POST', body: fd });
+
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({ error: 'Unknown error' }));
+          throw new Error(err.error || 'Server error');
+        }
+
+        // Download the file
+        const blob = await resp.blob();
+        const contentDisp = resp.headers.get('Content-Disposition') || '';
+        let filename = isEnc ? file.name + '.vault' : file.name.replace(/\.vault$/, '');
+        const match = contentDisp.match(/filename[^;=\n]*=(['"]?)([^'";\n]+)\1/);
+        if (match) filename = match[2];
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename; a.click();
+        URL.revokeObjectURL(url);
+
+        showToast(toastId, 'success', '✅', (isEnc ? 'File encrypted and downloaded as ' : 'File decrypted and saved as ') + filename);
+      } catch (err) {
+        showToast(toastId, 'error', '❌', err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = isEnc ? '⚡ ENCRYPT & DOWNLOAD' : '🔓 DECRYPT & DOWNLOAD';
+        showProgress(progId, barId, false);
+      }
+    }
+
+    function showProgress(wrapId, barId, show) {
+      const wrap = document.getElementById(wrapId);
+      const bar  = document.getElementById(barId);
+      wrap.classList.toggle('show', show);
+      if (show) {
+        bar.style.width = '0%';
+        let w = 0;
+        const iv = setInterval(() => {
+          w = Math.min(w + Math.random() * 12, 90);
+          bar.style.width = w + '%';
+          if (!wrap.classList.contains('show')) { clearInterval(iv); bar.style.width = '100%'; }
+        }, 200);
+      }
+    }
+
+    function showToast(id, type, icon, msg) {
+      const t = document.getElementById(id);
+      t.className = 'toast ' + type + ' show';
+      t.innerHTML = '<span class="toast-icon">' + icon + '</span><span>' + msg + '</span>';
+    }
+    function hideToast(id) {
+      document.getElementById(id).className = 'toast';
+    }
+  </script>
+</body>
+</html>
